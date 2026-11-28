@@ -73,15 +73,11 @@ window.BALANCE = {
   //   ice       : 얼음 음식 비율 (전체 음식 대비)
   //   giftAt    : 🎁을 숨길 위치 (먹히는 순서의 % 지점), 개수만큼
   gimmickRules: [
-    //  13~42(3장 열쇠, 4장 얼음, 5장 잠긴 줄, 6장 선물)은 stages 행에서 직접 정함 — 아래 규칙은 43번 이후(아직 예전 방식)에만 적용
+    //  13~52(3~7장)는 stages 행에서 직접 정함 — 지금은 비어 있음 (새 스테이지를 규칙으로 늘릴 때만 씀)
     //  (2026-11-18 4장 적용: ⛓ 첫 등장을 22 → 29(5장 첫 판)로 옮기고, 23~28 에 걸리던 예전 규칙을 뺌)
     //  (2026-11-19 5장 적용: 29~36 에 걸리던 예전 규칙(29 ⛓, 30 🔥, 35 ⚠, 3의 배수 🧊, 4k+2 ⛓)을 뺌)
     //  (2026-11-28 6장 적용: 37~42 에 걸리던 예전 규칙(38 🎁, 40 🔥, 3의 배수 🧊, 4k+2 ⛓)을 뺌)
-    { when: 'n > 42 && n % 3 === 0 && n % 10 !== 1', set: { ice: 0.04 } },           // 보통에도 가끔
-    { when: 'n > 42 && n % 4 === 2', set: { lockCols: 1 } },
-    { when: 'n === 45', set: { lockSlots: 1, lockCols: 1, ice: 0.08, keyAt: [0.25, 0.45] } },             // ⚠
-    { when: 'n === 48', set: { giftAt: [0.5] } },
-    { when: 'n === 50', set: { lockSlots: 2, lockCols: 1, ice: 0.1, keyAt: [0.15, 0.35, 0.5], giftAt: [0.3, 0.7] } },  // 🔥 전부
+    //  (2026-11-28 7장 적용: 43~52 에 걸리던 예전 규칙(3의 배수 🧊, 4k+2 ⛓, 45 ⚠, 48 🎁, 50 🔥)을 뺌 — 이제 모든 스테이지가 stages 행에서 정함)
   ],
 
   // ---- 4. 스테이지별 덮어쓰기 표 (키 = 스테이지 번호, 1부터) -------------------
@@ -382,11 +378,73 @@ window.BALANCE = {
           title: '⚠ 6장 시험', intro: '열쇠도 선물도 깊은 곳에!', reward: { key: 1 },
           hint: '얼음 옆·열쇠 쪽 색을 먼저, 숫자가 큰 쇠똥구리는 길이 열린 뒤에.',
           qa: { engine: { randomFail: [0.3, 1], greedyFail: [0.1, 1], fullFail: [0, 0], iceFail: [0, 0], giftFail: [0, 0] } } },
-    43: { seed: 1 },  44: { seed: 1 },
-    45: { seed: 4 },                                    // ⚠ 🔑×2 ⛓ 🧊
-    46: { seed: 1 },
-    50: { seed: 22 },                                   // 🔥 전부
-    51: { seed: 2 },  52: { seed: 2 },
+    // ===== 7장: 종합 (43~52) — 세계 여행 =====
+    //  새 기믹 없이 앞 장 기믹 2~3개를 섞음. 판마다 "이번엔 어떤 요령이 핵심인가"를 시작 배너에서 알려 줌
+    //  흐름: 43 사슬+열쇠 → 44 얼음+열쇠 → 45 잠긴 줄+선물 → 46 사슬+얼음 → 47 열쇠 2개+잠긴 줄 → 48 얼음+깊은 선물(쉬어 가기)
+    //        → 49 칸 3개로 연습 → 50 ⚠ 마지막 시험(전부, 보상 💣) → 51·52 엔딩 보너스(그림 감상, 쉬움)
+    //  qa.engine 전략: all = 앞 장 요령 전부 (칸 2개 비워 사슬 → 얼음 옆 → 열쇠 길 → 선물 길 → 짝 꺼내기 + 숫자 보기)
+    //  ※ tier·ants·jitterSpan 을 행에 직접 적음 (45·50 이 pattern 의 어려움·보스로 바뀌지 않게)
+    43: { seed: 9, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { lockSlots: 1, keyAt: [0.3] }, gen: { skew: 3, skewMax: 2, keyDeep: 0.5 },
+          lesson: '사슬 + 열쇠(2·3장): 칸 3개로 시작 — 사슬이 맨 위면 칸 2개를 비워 둬야 함 (숫자만 보면 막힘)',
+          title: '🎈 사슬과 열쇠', intro: '칸이 좁아요. 열쇠부터 열어 볼까요?',
+          hint: '사슬이 맨 위에 오면 칸 2개가 빌 때까지 기다려요. 열쇠 쪽 색을 먼저 보내면 칸이 늘어요.',
+          qa: { engine: { randomFail: [0.2, 1], greedyFail: [0.1, 1], fullFail: [0.5, 1], allFail: [0, 0] } } },
+    44: { seed: 2, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { lockSlots: 1, keyAt: [0.4] }, gen: { iceGate: 2, iceGateMin: 12, keyDeep: 0.5 },
+          lesson: '얼음 + 열쇠(3·4장): 열쇠 가는 길목을 얼음이 막음 — 얼음 옆 색부터',
+          title: '🚂 얼음 너머 열쇠', intro: '열쇠 가는 길을 얼음이 막고 있어요',
+          hint: '얼음 옆 음식을 먼저 먹어 얼음을 녹이고, 열쇠까지 길을 내요.',
+          qa: { engine: { randomFail: [0.1, 0.75], greedyFail: [0.1, 0.75], fullFail: [0, 0], allFail: [0, 0] } } },
+    45: { seed: 7, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { lockCols: 1, keyAt: [0.3], giftAt: [0.5] }, gen: { keyDeep: 0.4, giftDeep: 0.5 },
+          lesson: '잠긴 줄 + 선물(5·6장): 두 줄로 시작, 열쇠로 줄을 열고 깊은 🎁까지',
+          title: '🐫 잠긴 줄과 선물', intro: '두 줄뿐이에요. 열쇠 다음엔 선물!',
+          hint: '열쇠 쪽 색으로 오른쪽 줄을 열고, 선물 쪽 색을 먼저 보내요.',
+          qa: { engine: { randomFail: [0, 0.5], greedyFail: [0, 0.25], fullFail: [0, 0], allFail: [0, 0], fullLateFail: [0.5, 1], allLateFail: [0, 0.25] } } },
+    46: { seed: 9, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gen: { skew: 3, skewMax: 2, iceGate: 2, iceGateMin: 12 },
+          lesson: '사슬 + 얼음(2·4장): 얼음 옆 색 먼저 + 사슬은 칸 2개 비워 두기',
+          title: '🌷 사슬과 얼음', intro: '얼음 옆 색부터, 사슬은 칸 2개!',
+          hint: '사슬이 올라오면 칸 2개를 비워 둬요. 얼음 옆 음식을 먼저 먹으면 길이 넓어져요.',
+          qa: { engine: { randomFail: [0.4, 1], greedyFail: [0.1, 0.75], fullFail: [0, 0], allFail: [0, 0] } } },
+    47: { seed: 1, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 21,
+          gimmicks: { lockSlots: 1, lockCols: 1, keyAt: [0.25, 0.5] }, gen: { keyDeep: 0.5, busy: 3, big: 3, trap: 0.5, trapSpan: 2 },
+          lesson: '열쇠 2개 + 잠긴 줄(3·5장) + 숫자 보기: 칸 3개·두 줄로 시작 — 첫 열쇠는 칸, 둘째 열쇠는 줄',
+          title: '🗼 열쇠가 2개', intro: '첫 열쇠는 칸을, 둘째는 줄을 열어요',
+          hint: '가까운 열쇠부터 길을 내요. 하나 열면 다음 열쇠 쪽으로.',
+          qa: { engine: { randomFail: [0.3, 1], greedyFail: [0, 0.6], fullFail: [0, 0], allFail: [0, 0] } } },
+    48: { seed: 11, tier: 'easy', slots: 5, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { giftAt: [0.5] }, gen: { iceGate: 2, iceGateMin: 12, giftDeep: 0.5 },
+          lesson: '쉬어 가기: 얼음 + 깊은 선물(4·6장), 칸 5개로 넉넉하게',
+          title: '🏔 얼음 속 선물', intro: '얼음을 녹이고 선물을 찾아요',
+          hint: '얼음 옆 색부터 먹으면 선물까지 길이 빨리 열려요.',
+          qa: { engine: { randomFail: [0, 0.5], greedyFail: [0, 0.25], fullFail: [0, 0], allFail: [0, 0], fullLateFail: [0.5, 1], allLateFail: [0, 0.25] } } },
+    49: { seed: 9, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { lockSlots: 1, keyAt: [0.35] }, gen: { skew: 3, skewMax: 2, keyDeep: 0.5, busy: 3, big: 3, trap: 0.5, trapSpan: 2 },
+          lesson: '칸 3개로 연습(시험 전): 사슬 + 깊은 열쇠 + 숫자 보기(1장)',
+          title: '💡 칸 3개!', intro: '숫자를 보고, 열쇠부터',
+          hint: '숫자가 다 채워지는 쇠똥구리로 열쇠 길을 내요. 사슬은 칸이 늘어난 뒤에.',
+          qa: { engine: { randomFail: [0.1, 0.75], greedyFail: [0.1, 0.75], fullFail: [0, 0], allFail: [0, 0] } } },
+    //  50: seed 1 (random 67 / greedy 17%)은 기능 QA 자동 플레이 봇이 부스터 6번으로도 못 깸 → seed 19 (봇은 부스터 없이 깸)
+    50: { seed: 19, tier: 'hard', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 24,
+          gimmicks: { lockSlots: 1, lockCols: 1, keyAt: [0.2, 0.45], giftAt: [0.6] },
+          gen: { skew: 3, skewMax: 2, iceGate: 2, iceGateMin: 12, keyDeep: 0.4, giftDeep: 0.5, busy: 3, big: 3, trap: 0.7, trapSpan: 2 },
+          lesson: '마지막 시험: 칸 3개·두 줄로 시작, 사슬 + 열쇠 2개(칸·줄) + 길목 얼음 + 깊은 선물 + 숫자 보기',
+          title: '⚠ 마지막 시험', intro: '지금까지 배운 걸 모두 써요!', reward: { bomb: 1 },
+          hint: '얼음 옆·열쇠 쪽 색 먼저, 사슬은 칸 2개, 숫자가 큰 쇠똥구리는 길이 열린 뒤에.',
+          qa: { engine: { randomFail: [0.3, 1], greedyFail: [0.1, 1], fullFail: [0, 0], allFail: [0, 0] } } },
+    51: { seed: 3, tier: 'easy', slots: 5, link: 0, jitter: 0.05, jitterSpan: 1, ants: 18,
+          gimmicks: { giftAt: [0.3, 0.6] },
+          lesson: '엔딩 보너스: 선물 2개, 막히지 않는 판',
+          title: '🐧 거의 다 왔어요', intro: '선물을 받으며 쉬어 가요',
+          hint: '선물 쪽 색을 먼저 보내 보세요.',
+          qa: { engine: { randomFail: [0, 0.3], greedyFail: [0, 0], allFail: [0, 0], fullLateFail: [0.5, 1], allLateFail: [0, 0.25] } } },
+    52: { seed: 2, tier: 'easy', slots: 5, link: 0, jitter: 0.05, jitterSpan: 1, ants: 18,
+          lesson: '엔딩: 집으로 — 그림 감상, 막히지 않는 판',
+          title: '🏡 집으로', intro: '긴 여행을 마치고 집으로 돌아와요',
+          hint: '닿는 색부터 차근차근 먹어요.',
+          qa: { engine: { randomFail: [0, 0.3], greedyFail: [0, 0.1], allFail: [0, 0] } } },
   },
 
 
@@ -407,6 +465,7 @@ window.BALANCE = {
 
   // ---- 6. 클리어 보상 규칙 -----------------------------------------------------
   //  "보스 바로 앞 스테이지"를 처음 깨면 1개, 10스테이지마다(보스 클리어) 1개.  → 10스테이지에 약 2개
+  //  (2026-11-28) 1~52 는 장 시험 stages[n].reward 로 정해서 지금은 보스 스테이지가 없음 → 아래 두 규칙은 쓰이지 않음 (스테이지를 늘릴 때를 위해 남김)
   rewards: {
     beforeBoss: { undo: 1 },                               // 보스 직전 스테이지 클리어 선물
     bossCycle: [{ key: 1 }, { bomb: 1 }, { unchain: 1 }],   // 보스를 깰 때마다 차례대로

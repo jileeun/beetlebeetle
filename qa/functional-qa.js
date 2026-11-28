@@ -184,7 +184,8 @@
   // ---- 4-1. 기믹 규칙 ----
   function testGimmicks() {
     const keepMode = mode; mode = 'solo';
-    const iceSt = STAGES.findIndex(s => (s.gimmicks || {}).ice);
+    // (7장 적용 뒤) 얼음은 모두 길목 얼음(gen.iceGate)으로만 둠 → 둘 중 하나가 있는 첫 스테이지
+    const iceSt = STAGES.findIndex(s => (s.gimmicks || {}).ice || (s.gen && s.gen.iceGate));
     startStage(iceSt); overlay = null;
     const g = game;
     // 얼음 칸은 목표가 안 됨
@@ -221,15 +222,16 @@
   // ---- 5. 보상 / 진행도 ----
   function testRewards() {
     inventory = {}; for (const k of BAL.boosterOrder) inventory[k] = 0;
-    const boss = STAGES.findIndex(s => s.tier === 'boss');
-    cleared = boss - 1;
-    firstClear(boss - 1);
-    check('보스 직전 스테이지 클리어 선물', !!lastGift && boosterTotal() >= 1, JSON.stringify(lastGift));
+    // (7장 적용 뒤) 1~52 에 보스가 없고 보상은 장 시험 stages[n].reward 로만 줌 → 첫 장 시험과 그 앞 스테이지로 확인
+    const exam = STAGES.findIndex(s => s.reward);
+    cleared = exam - 1;
+    firstClear(exam - 1);
+    check('보상 없는 스테이지는 선물 없음', boosterTotal() === 0, boosterTotal());
+    firstClear(exam);
+    check('장 시험 클리어 선물', !!lastGift && boosterTotal() >= 1, JSON.stringify(lastGift));
     const before = boosterTotal();
-    firstClear(boss - 1);   // 이미 깬 스테이지 다시 깸
+    firstClear(exam);   // 이미 깬 스테이지 다시 깸
     check('이미 깬 스테이지는 선물 없음', boosterTotal() === before);
-    firstClear(boss);
-    check('보스 클리어 선물', boosterTotal() > before);
     inventory.undo = 99; saveInventory(); loadInventory();
     check('부스터 최대 개수 제한', inventory.undo <= (BAL.maxPerBooster || 9), inventory.undo);
   }
@@ -324,8 +326,8 @@
       }
       const fill = a => { const busy = g.slots.filter(s => s && s.color === a.color).reduce((t, s) => t + s.total - s.dispatched, 0); return (reachN(a.color) - busy) / a.total; };
       const sc = o => Math.min(...o.ms.map(fill));
-      if (policy.startsWith('chain')) {   // chainWait = ①만, chainFree = ②만 (어느 요령이 결정적인지 재 보는 용도)
-        const doWait = policy !== 'chainFree', doFree = policy !== 'chainWait';
+      // 2장 사슬 요령 (phase: 'all' = 전부, 'wait' = ①만 (7장 all 전략이 먼저 씀), 'rest' = ② + 나머지)
+      const chainStep = (doWait, doFree, phase = 'all') => {
         // 2장: 사슬을 아는 플레이어
         //  ① 쓸 만한 사슬이 둘 다 맨 위면: 빈 칸 2개가 될 때까지 다른 쇠똥구리를 넣지 않고 기다렸다가 사슬을 넣음
         //  ② 사슬 한쪽만 맨 위면: 짝을 가리고 있는 줄의 맨 위를 먼저 꺼냄
@@ -337,26 +339,36 @@
           if (ms.every(m => g.queues[m.col][0] === m)) { if (!ready.some(r => r.group === a.group)) ready.push(a); }
           else if (doFree) for (const m of ms) if (g.queues[m.col][0] !== m && g.queues[m.col][0]) blockers.add(m.col);
         }
-        const useful = ready.filter(a => a.group.members.some(m => fill(m) > 0));
-        if (doWait && useful.length) {
-          const best = useful.sort((p, q) => Math.min(...q.group.members.map(fill)) - Math.min(...p.group.members.map(fill)))[0];
-          if (free >= 2) { tryPick(best.col, 0); return; }
-          if (working) return;   // 칸 2개를 비워 두려고 기다림
+        if (phase !== 'rest') {
+          const useful = ready.filter(a => a.group.members.some(m => fill(m) > 0));
+          if (doWait && useful.length) {
+            const best = useful.sort((p, q) => Math.min(...q.group.members.map(fill)) - Math.min(...p.group.members.map(fill)))[0];
+            if (free >= 2) { tryPick(best.col, 0); return true; }
+            if (working) return true;   // 칸 2개를 비워 두려고 기다림
+          }
+          if (phase === 'wait') return false;
         }
         const singles = legal.filter(o => o.ms.length === 1);
         const full = singles.filter(o => sc(o) >= 1);
         const unblock = full.filter(o => blockers.has(o.c));
-        if (unblock.length) { tryPick(any(unblock).c, 0); return; }
-        if (full.length) { tryPick(any(full).c, 0); return; }
+        if (unblock.length) { tryPick(any(unblock).c, 0); return true; }
+        if (full.length) { tryPick(any(full).c, 0); return true; }
         if (!working) {
           const ub = legal.filter(o => blockers.has(o.c));
           const pool = ub.length ? ub : legal;
           tryPick(pool.sort((a, b) => sc(b) - sc(a))[0].c, 0);
         }
+        return true;
+      };
+      if (policy.startsWith('chain')) {   // chainWait = ①만, chainFree = ②만 (어느 요령이 결정적인지 재 보는 용도)
+        chainStep(policy !== 'chainFree', policy !== 'chainWait');
         return;
       }
+      // 7장 all = 앞 장 요령 전부: ① 사슬이 맨 위면 칸 2개 비우기(2장) → ② 얼음 옆(4장) → ③ 열쇠 길(3·5장) → ④ 선물 길(6장) → ⑤ 사슬 짝 꺼내기 + 숫자 보기(1·2장)
+      const all = policy === 'all';
+      if (all && chainStep(true, true, 'wait')) return;
       const full = legal.filter(o => sc(o) >= 1);
-      if (policy === 'ice') {
+      if (policy === 'ice' || all) {
         // 4장: 얼음을 아는 플레이어 = full + "얼음 바로 옆의, 지금 닿는 음식 색"을 먼저 골라 길목 얼음을 녹임
         //  ① 숫자를 다 채울 수 있는 쇠똥구리 중 얼음 옆 색이 있으면 그것부터
         //  ② 없으면, 얼음 옆 색이고 닿는 음식이 있으면 숫자가 모자라도 넣음 (빈 칸이 2개 이상일 때)
@@ -376,7 +388,7 @@
         const part = legal.filter(o => onIce(o) && o.ms.every(m => hasTarget(m.color)));
         if (part.length && free >= 2) { tryPick(any(part).c, 0); return; }
       }
-      if (policy === 'key' || (policy === 'ice' && g.keys.size)) {
+      if (policy === 'key' || ((policy === 'ice' || all) && g.keys.size)) {
         // 3장: 열쇠를 아는 플레이어 = full + "🔑까지 가는 길을 막고 있는 색"을 먼저 고름
         //  ① 숫자를 다 채울 수 있는 쇠똥구리 중 열쇠 길 색이 있으면 그것부터
         //  ② 없으면, 열쇠 길 색이고 닿는 음식이 있으면 숫자가 모자라도 넣음 (빈 칸이 2개 이상일 때 — 길을 파서 칸을 늘리는 투자)
@@ -387,7 +399,7 @@
         const part = legal.filter(o => onPath(o) && o.ms.every(m => hasTarget(m.color)));
         if (part.length && free >= 2) { tryPick(any(part).c, 0); return; }
       }
-      if ((policy === 'gift' || policy === 'giftRush') && g.gifts.size) {
+      if ((policy === 'gift' || policy === 'giftRush' || all) && g.gifts.size) {
         // 6장: 선물을 노리는 플레이어 = full + "🎁까지 가는 길을 막고 있는 색"을 먼저
         //  gift     : 숫자가 모자란 쇠똥구리는 빈 칸이 2개 이상일 때만 넣음 (칸 하나는 늘 남겨 둠 = 안전하게 노리기)
         //  giftRush : 빈 칸이 하나뿐이어도 넣음 (선물만 보고 달려감 = 칸이 묶여 막힐 수 있음)
@@ -398,6 +410,7 @@
         const part = legal.filter(o => onPath(o) && o.ms.every(m => hasTarget(m.color)));
         if (part.length && (free >= 2 || policy === 'giftRush')) { tryPick(any(part).c, 0); return; }
       }
+      if (all) { chainStep(true, true, 'rest'); return; }
       if (full.length) { tryPick(any(full).c, 0); return; }
       if (!working) tryPick(legal.sort((a, b) => sc(b) - sc(a))[0].c, 0);
     };
