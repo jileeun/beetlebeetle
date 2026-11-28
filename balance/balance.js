@@ -73,13 +73,12 @@ window.BALANCE = {
   //   ice       : 얼음 음식 비율 (전체 음식 대비)
   //   giftAt    : 🎁을 숨길 위치 (먹히는 순서의 % 지점), 개수만큼
   gimmickRules: [
-    //  13~36(3장 열쇠, 4장 얼음, 5장 잠긴 줄)은 stages 행에서 직접 정함 — 아래 규칙은 37번 이후(아직 예전 방식)에만 적용
+    //  13~42(3장 열쇠, 4장 얼음, 5장 잠긴 줄, 6장 선물)은 stages 행에서 직접 정함 — 아래 규칙은 43번 이후(아직 예전 방식)에만 적용
     //  (2026-11-18 4장 적용: ⛓ 첫 등장을 22 → 29(5장 첫 판)로 옮기고, 23~28 에 걸리던 예전 규칙을 뺌)
     //  (2026-11-19 5장 적용: 29~36 에 걸리던 예전 규칙(29 ⛓, 30 🔥, 35 ⚠, 3의 배수 🧊, 4k+2 ⛓)을 뺌)
-    { when: 'n > 36 && n % 3 === 0 && n % 10 !== 1', set: { ice: 0.04 } },           // 보통에도 가끔
-    { when: 'n > 36 && n % 4 === 2', set: { lockCols: 1 } },
-    { when: 'n === 38', set: { giftAt: [0.5] } },
-    { when: 'n === 40', set: { lockSlots: 2, ice: 0.08, keyAt: [0.2, 0.4], giftAt: [0.5] } },              // 🔥
+    //  (2026-11-28 6장 적용: 37~42 에 걸리던 예전 규칙(38 🎁, 40 🔥, 3의 배수 🧊, 4k+2 ⛓)을 뺌)
+    { when: 'n > 42 && n % 3 === 0 && n % 10 !== 1', set: { ice: 0.04 } },           // 보통에도 가끔
+    { when: 'n > 42 && n % 4 === 2', set: { lockCols: 1 } },
     { when: 'n === 45', set: { lockSlots: 1, lockCols: 1, ice: 0.08, keyAt: [0.25, 0.45] } },             // ⚠
     { when: 'n === 48', set: { giftAt: [0.5] } },
     { when: 'n === 50', set: { lockSlots: 2, lockCols: 1, ice: 0.1, keyAt: [0.15, 0.35, 0.5], giftAt: [0.3, 0.7] } },  // 🔥 전부
@@ -335,9 +334,55 @@ window.BALANCE = {
           title: '⚠ 5장 시험', intro: '열쇠 2개로 칸과 줄을 열어요!', reward: { unchain: 1 },
           hint: '열쇠 쪽 색(얼음 옆 색)을 먼저, 숫자가 큰 쇠똥구리는 칸과 줄이 열린 뒤에.',
           qa: { engine: { randomFail: [0.4, 1], greedyFail: [0.1, 1], fullFail: [0, 0], iceFail: [0, 0] } } },
-    38: { seed: 1 },  39: { seed: 1 },
-    40: { seed: 1 },                                    // 🔥 🔑×2 🧊 🎁
-    41: { seed: 4 },  42: { seed: 13 }, 43: { seed: 1 }, 44: { seed: 1 },
+    // ===== 6장: 선물 🎁 (37~42) — "깊은 곳 선물은 노려야 일찍 받는다" =====
+    //  2026-11-28: 그림을 생일·파티 그림 6개로 새로 그림 (index.html REPLACE_ARTS 36~41)
+    //  gen.giftDeep 으로 🎁을 **깊은 곳**(그냥 먹으면 절반이 지난 뒤에야 닿는 곳)에 숨김. 선물은 막히게 하는 기믹이 아니라 보상:
+    //   일찍 가져오면 그 판에서 바로 부스터를 쓸 수 있음. "선물까지 길을 내는 색"을 먼저 보내야 일찍 받음
+    //  처음 계획("선물만 쫓으면 칸이 묶여 막힘")은 엔진에서 안 됨 — 칸 3개에서도 giftRush(빈 칸 1개여도 선물 쪽) 실패 0% (seed 8개×여러 판)
+    //   → 3~5장처럼 "요령을 알면 이득"으로 바꿔 **언제 받았는지**를 잼
+    //  흐름: 37 소개(얕은 선물) → 38 깊은 선물 → 39 선물 2개 → 40 열쇠와 선물(3장과 조합) → 41 칸 3개로 연습 → 42 시험 (보상 🔓)
+    //  qa.engine 전략: gift = full + 🎁까지 길을 내는 색 먼저 (모자란 쇠똥구리는 빈 칸 2개 이상일 때만)
+    //    xxxLate = xxx 로 플레이하고 첫 🎁을 음식 절반이 먹힌 뒤에 받으면 실패로 셈 → fullLate 는 높고(늦음) giftLate 는 낮게(일찍)
+    //  ※ tier·ants·jitterSpan 을 행에 직접 적음 (40 이 pattern 의 보스로 바뀌지 않게)
+    37: { seed: 2, tier: 'easy', slots: 5, link: 0, jitter: 0.05, jitterSpan: 1, ants: 18,
+          gimmicks: { giftAt: [0.3] },
+          lesson: '선물 소개: 얕은 곳의 🎁 — 가져오면 부스터를 받음. 막히지 않는 판',
+          title: '🎁 생일 선물', intro: '선물을 가져오면 부스터를 받아요',
+          hint: '🎁 쪽으로 길을 내는 색을 먼저 보내 보세요.',
+          qa: { engine: { randomFail: [0, 0.35], greedyFail: [0, 0], fullFail: [0, 0], giftFail: [0, 0] } } },
+    38: { seed: 8, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 19,
+          gimmicks: { giftAt: [0.5] }, gen: { giftDeep: 0.35 },
+          lesson: '깊은 선물: 🎁이 안쪽에 — 그냥 먹으면 끝나 갈 때 받고, 선물 쪽 색부터 보내면 일찍 받음',
+          title: '💡 깊은 곳의 선물', intro: '선물까지 길을 내는 색을 먼저!',
+          hint: '선물을 일찍 받으면 이번 판에서 바로 쓸 수 있어요. 선물 쪽 색부터 보내요.',
+          qa: { engine: { randomFail: [0, 0.75], greedyFail: [0, 0.25], fullFail: [0, 0], giftFail: [0, 0], fullLateFail: [0.5, 1], giftLateFail: [0, 0.25] } } },
+    39: { seed: 1, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 19,
+          gimmicks: { giftAt: [0.6, 0.75] }, gen: { giftDeep: 0.5 },
+          lesson: '선물 2개: 둘 다 깊은 곳 — 가까운 선물부터 길을 냄',
+          title: '💡 선물이 2개!', intro: '가까운 선물부터 하나씩',
+          hint: '가까운 선물 쪽 색부터 보내요. 하나를 받으면 다음 선물 쪽으로.',
+          qa: { engine: { randomFail: [0, 0.75], greedyFail: [0, 0.25], fullFail: [0, 0], giftFail: [0, 0], fullLateFail: [0.5, 1], giftLateFail: [0, 0.25] } } },
+    40: { seed: 2, tier: 'normal', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 20,
+          gimmicks: { lockSlots: 1, keyAt: [0.25], giftAt: [0.3] }, gen: { keyDeep: 0.5, giftDeep: 0.6 },
+          lesson: '열쇠와 선물(3장과 조합): 칸 3개로 시작, 깊은 🔑과 깊은 🎁 — 어느 쪽 길부터 낼지',
+          title: '💡 열쇠와 선물', intro: '열쇠도 선물도 깊은 곳에',
+          hint: '열쇠로 칸을 늘리고, 선물 쪽 색도 잊지 말아요.',
+          qa: { engine: { randomFail: [0, 0.5], greedyFail: [0, 0.5], fullFail: [0, 0], keyFail: [0, 0], giftFail: [0, 0], fullLateFail: [0.5, 1], giftLateFail: [0, 0.25] } } },
+    41: { seed: 1, tier: 'normal', slots: 3, link: 0, jitter: 0.05, jitterSpan: 1, ants: 18,
+          gimmicks: { giftAt: [0.6] }, gen: { giftDeep: 0.5 },
+          lesson: '칸 3개로 연습(시험 전): 좁은 칸으로 깊은 선물까지 + 숫자 보기(1장)',
+          title: '💡 칸 3개!', intro: '좁아도 선물 쪽 색부터',
+          hint: '칸이 3개뿐이에요. 숫자가 다 채워지는 쇠똥구리로 선물 쪽 길을 내요.',
+          qa: { engine: { randomFail: [0.2, 1], greedyFail: [0, 0.75], fullFail: [0, 0], giftFail: [0, 0], fullLateFail: [0.5, 1], giftLateFail: [0, 0.25] } } },
+    //  42: 처음엔 seed 20 · trap 0.7 (random 96 / greedy 100 / gift 100%) — 너무 가팔라 기능 QA 자동 플레이 봇이 부스터 6번으로도 못 깸
+    //      → trap 0.5 · trapSpan 2, seed 2 (5장 시험 36번과 비슷한 경사)
+    42: { seed: 2, tier: 'hard', slots: 4, link: 0, jitter: 0.05, jitterSpan: 1, ants: 22,
+          gimmicks: { lockCols: 1, keyAt: [0.25], giftAt: [0.6, 0.75] }, gen: { iceGate: 2, iceGateMin: 15, keyDeep: 0.5, giftDeep: 0.5, busy: 3, big: 3, trap: 0.5, trapSpan: 2 },
+          lesson: '6장 시험: 잠긴 줄 + 길목 얼음 + 깊은 선물 2개 + 숫자 보기(1장)',
+          title: '⚠ 6장 시험', intro: '열쇠도 선물도 깊은 곳에!', reward: { key: 1 },
+          hint: '얼음 옆·열쇠 쪽 색을 먼저, 숫자가 큰 쇠똥구리는 길이 열린 뒤에.',
+          qa: { engine: { randomFail: [0.3, 1], greedyFail: [0.1, 1], fullFail: [0, 0], iceFail: [0, 0], giftFail: [0, 0] } } },
+    43: { seed: 1 },  44: { seed: 1 },
     45: { seed: 4 },                                    // ⚠ 🔑×2 ⛓ 🧊
     46: { seed: 1 },
     50: { seed: 22 },                                   // 🔥 전부
