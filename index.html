@@ -849,6 +849,7 @@ const STRIP = {
   '사과나무 언덕': ['L', 'G', 'E', 'S'], '딸기 소풍': ['WK'], '목도리 펭귄': ['L', 'BC'],
   '눈사람': ['B'], '북극곰': ['B', 'C'], '이글루': ['M'], '눈꽃': ['M'], '빙수': ['K'], '썰매': ['L'], '눈 덮인 오두막': ['M'], '얼음 성': ['P'],
   '보물 상자': ['B'], '해적선': ['L'], '앵무새': ['E'], '등대': ['M'], '보물섬': ['B'], '닻': ['C'], '문어 선장': ['L'], '보물 동굴': ['M'],
+  '생일 케이크': ['L'], '풍선 다발': ['L'], '선물 더미': ['P'], '파티 곰': ['K'], '사탕 단지': ['Y'], '불꽃놀이': ['M'],
   '해바라기': ['L', 'O', 'N'],
   '소방관': ['L', 'W'], '진주 귀걸이 소녀': ['M'], '수련 연못': ['BC'], '꽃 화관 소녀': ['Y'], '붉은 산': ['B', 'L', 'W', 'E'],
   '왕자님': ['P'], '놀이공원': ['K', 'P', 'O', 'G'], '모나리자': ['L', 'G', 'E', 'S'], '눈 오는 밤': ['M', 'W'],
@@ -1359,6 +1360,114 @@ Object.assign(REPLACE_ARTS, {
       p.poly([[x,y-9],[x+7,y],[x,y+9],[x-7,y]],k);
   }},
 });
+// 6장 선물 🎁 (37~42): 생일·파티 그림 6개 (2026-11-28)
+Object.assign(REPLACE_ARTS, {
+  36: { name:'생일 케이크', w:32, h:30, draw(p) {
+    p.bg('L');
+    for (const [x,y,k] of [[30,40,'K'],[290,50,'Y'],[40,150,'P'],[285,160,'G'],[60,90,'O'],[262,100,'B']]) p.poly([[x,y-8],[x+6,y],[x,y+8],[x-6,y]],k);
+    p.ell(160,262,150,22,'A');
+    p.rect(55,180,210,78,'K');
+    p.curve([[55,186],[80,204],[105,186],[130,204],[160,186],[190,204],[215,186],[240,204],[265,186]],'W',12);
+    for (const [x,k] of [[80,'Y'],[120,'C'],[160,'Y'],[200,'C'],[240,'Y']]) p.circ(x,232,7,k);
+    p.rect(85,118,150,64,'W');
+    p.curve([[85,124],[110,140],[135,124],[160,140],[185,124],[210,140],[235,124]],'K',10);
+    for (const x of [100,140,180,220]) p.circ(x,160,9,'R');
+    p.rect(115,72,90,48,'Y');
+    p.curve([[115,78],[137,92],[160,78],[183,92],[205,78]],'W',9);
+    for (const [x,k] of [[130,'B'],[160,'P'],[190,'G']]) {
+      p.rect(x-6,30,12,44,k);
+      p.ell(x,20,7,11,'O'); p.ell(x,22,3,5,'Y');
+    }
+  }},
+  37: { name:'풍선 다발', w:32, h:30, draw(p) {
+    p.bg('L');
+    p.ell(40,28,34,11,'W'); p.ell(285,26,34,11,'W');
+    const B = [[70,78,'R'],[160,62,'Y'],[250,78,'B'],[105,160,'G'],[215,160,'P']];
+    for (const [x,y] of B) p.curve([[x,y+44],[x+(160-x)*0.4,y+90],[160,236]],'D',6);
+    for (const [x,y,k] of B) {
+      p.ell(x,y,36,44,k);
+      p.ell(x-13,y-17,8,12,'W',-0.5);
+      p.poly([[x-8,y+50],[x+8,y+50],[x,y+40]],k);
+    }
+    p.poly([[160,240],[124,220],[124,262]],'K'); p.poly([[160,240],[196,220],[196,262]],'K'); p.circ(160,240,11,'O');
+    p.rect(0,272,320,28,'G');
+    for (const x of [40,90,240,290]) p.circ(x,270,10,'E');
+  }},
+  38: { name:'선물 더미', w:32, h:30, draw(p) {
+    p.bg('P');
+    for (const [x,y] of [[30,30],[290,40],[20,140],[300,120],[60,80],[250,20]]) p.circ(x,y,5,'Y');
+    p.rect(0,262,320,38,'S');
+    // 큰 상자 (빨강 + 노랑 끈)
+    p.rect(40,150,140,115,'R'); p.rect(100,150,20,115,'Y'); p.rect(40,198,140,18,'Y');
+    p.rect(32,132,156,22,'R'); p.rect(100,132,20,22,'Y');
+    p.ell(88,118,24,14,'Y',-0.4); p.ell(132,118,24,14,'Y',0.4); p.circ(110,126,9,'O');
+    // 오른쪽 상자 (파랑 + 하양 끈)
+    p.rect(190,180,100,85,'B'); p.rect(232,180,16,85,'W'); p.rect(190,214,100,14,'W');
+    p.ell(222,170,18,10,'W',-0.4); p.ell(258,170,18,10,'W',0.4);
+    // 위 상자 (초록 + 분홍 끈)
+    p.rect(200,95,80,72,'G'); p.rect(232,95,16,72,'K'); p.rect(200,124,80,12,'K');
+    p.ell(222,86,16,10,'K',-0.4); p.ell(258,86,16,10,'K',0.4); p.circ(240,90,7,'R');
+    // 작은 상자 (노랑 + 하늘 끈)
+    p.rect(60,62,80,60,'Y'); p.rect(92,62,14,60,'C'); p.rect(60,86,80,12,'C');
+    p.ell(84,52,16,9,'C',-0.4); p.ell(114,52,16,9,'C',0.4);
+  }},
+  39: { name:'파티 곰', w:32, h:30, draw(p) {
+    p.bg('K');
+    for (const [x,y,k] of [[30,40,'Y'],[290,60,'C'],[40,220,'G'],[290,240,'Y'],[60,130,'B'],[270,150,'P']]) p.rect(x-5,y-5,10,10,k,false);
+    p.ell(160,250,105,60,'N');
+    p.ell(160,262,60,36,'S');
+    p.poly([[160,192],[130,210],[130,234]],'R'); p.poly([[160,192],[190,210],[190,234]],'R'); p.circ(160,210,9,'Y');
+    for (const x of [92,228]) { p.circ(x,96,26,'N'); p.circ(x,96,13,'S'); }
+    p.circ(160,140,72,'N');
+    p.ell(160,166,32,24,'S');
+    p.ell(160,152,11,8,'D');
+    p.arc(160,166,12,0.15*PI,0.85*PI,'D',4);
+    for (const x of [130,190]) { p.circ(x,128,9,'D'); p.circ(x+3,125,3,'W'); }
+    for (const x of [114,206]) p.ell(x,160,10,6,'K');
+    p.poly([[128,76],[192,76],[166,8]],'B');
+    for (const [y,w] of [[58,22],[38,13]]) p.line([[167-w,y],[167+w*0.6,y-6]],'Y',6);
+    p.circ(166,8,10,'W');
+    p.line([[220,190],[290,170]],'O',10); p.poly([[290,160],[310,166],[300,184]],'Y');
+  }},
+  40: { name:'사탕 단지', w:32, h:30, draw(p) {
+    p.bg('Y');
+    for (const [x,y] of [[30,30],[290,40],[30,270],[290,270]]) p.circ(x,y,6,'W');
+    // 막대 사탕 두 개 (단지 옆)
+    for (const [x,k] of [[45,'K'],[275,'C']]) {
+      p.line([[x,280],[x,170]],'W',7);
+      p.circ(x,140,30,k); p.arc(x,140,18,0,1.6*PI,'W',6); p.circ(x,140,6,'W');
+    }
+    p.ell(160,182,92,100,'L');
+    p.rect(98,62,124,24,'R'); p.rect(104,48,112,16,'R');
+    const candy = [[120,130,'R'],[160,120,'G'],[200,130,'P'],[130,170,'O'],[175,165,'B'],[110,210,'K'],[150,205,'Y'],[195,205,'R'],[130,250,'G'],[175,248,'P'],[215,170,'C'],[105,170,'Y']];
+    for (const [x,y,k] of candy) { p.circ(x,y,15,k); p.circ(x-5,y-5,4,'W'); }
+    p.rect(118,272,84,14,'A');
+    p.ell(116,110,8,26,'W',0.3);
+  }},
+  41: { name:'불꽃놀이', w:32, h:30, draw(p) {
+    p.bg('M');
+    for (const [x,y] of [[20,20],[300,24],[155,12],[300,150],[18,140]]) p.circ(x,y,4,'W');
+    // 불꽃 = 둥글게 늘어선 굵은 점 + 가운데 고리 (칸이 커서 가는 선은 사라짐)
+    const fw = (cx, cy, r, k, k2, n) => {
+      for (let i = 0; i < n; i++) {
+        const a = i * 2 * PI / n;
+        p.line([[cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.45], [cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85]], k, 13);
+        p.circ(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 9, k2);
+      }
+      p.circ(cx, cy, r * 0.5, k2); p.circ(cx, cy, r * 0.22, 'W');
+    };
+    // 서로 겹치지 않게 (겹치면 사이에 갇힌 밤하늘이 음식으로 남음)
+    fw(78,74,44,'R','Y',10); fw(242,70,42,'C','B',9); fw(160,150,36,'K','P',8);
+    fw(62,196,30,'G','Y',7); fw(262,190,30,'Y','O',7);
+    // 아래 마을 (지붕·창문)
+    p.rect(0,246,320,54,'E');
+    for (const [x,w,h,k] of [[10,50,32,'N'],[70,46,46,'P'],[125,60,28,'B'],[195,44,50,'R'],[250,60,36,'N']]) {
+      p.rect(x,282-h,w,h+20,k);
+      p.poly([[x-6,282-h],[x+w+6,282-h],[x+w/2,264-h]],'D');
+      p.rect(x+w/2-8,292-h,16,16,'Y');
+    }
+  }},
+});
 const STAGES = [
   ...PIXEL_ARTS.map(([name, art]) => ({ name, src: { type: 'pixel', art } })),
   ...PAINT_ARTS.map(def => ({ name: def.name, src: { type: 'paint', def } })),
@@ -1730,7 +1839,7 @@ function buildStage(idx) {
   //  깊이 = 바깥에서 그 칸까지 가려면 먹어야 하는 음식 수(자기 포함). keyAt 지점부터 먹히는 순서대로 보다가
   //  깊이가 (가장 깊은 칸 × keyDeep) 이상인 첫 칸에 숨김. 없으면 예전처럼 keyAt 지점.
   let depth = null, deepMin = 0;
-  if (gen.keyDeep) {
+  if (gen.keyDeep || gen.giftDeep) {
     depth = new Map();
     const out = reachMap(grid).dist;   // 바깥과 이어진 빈 칸
     let layer = foodCells.filter(k => { const r = Math.floor(k / C), c = k % C; return r === 0 || c === 0 || r === R - 1 || c === C - 1 || nb(k).some(n => !grid[Math.floor(n / C)][n % C] && out[n] >= 0); });
@@ -1739,18 +1848,27 @@ function buildStage(idx) {
       for (const k of layer) if (!depth.has(k)) { depth.set(k, d); for (const n of nb(k)) if (grid[Math.floor(n / C)][n % C] && !depth.has(n)) next.push(n); }
       layer = next;
     }
-    deepMin = Math.max(...depth.values()) * gen.keyDeep;
+    deepMin = Math.max(...depth.values()) * (gen.keyDeep || 0);
   }
   const pickKey = f => {
-    if (depth) {
+    if (depth && gen.keyDeep) {
       const o = base.removed;
       for (let i = Math.floor(f * o.length); i < o.length; i++) if (!used.has(o[i]) && (depth.get(o[i]) || 0) >= deepMin) { used.add(o[i]); return o[i]; }
     }
     return pickAt(f);
   };
   const keys = locks.map((L, i) => pickKey(keyFr[Math.min(i, keyFr.length - 1)])).filter(k => k >= 0);
+  // 레슨용 gen.giftDeep (0~1, 6장): 🎁을 **깊은 곳**에 숨김 → 일찍 가지러 가려면 길을 파는 쇠똥구리로 칸을 묶어야 함 (위험과 보상).
+  //  keyDeep 과 같은 깊이로, giftAt 지점부터 먹히는 순서대로 보다가 깊이가 (가장 깊은 칸 × giftDeep) 이상인 첫 칸.
+  const pickGift = f => {
+    if (depth && gen.giftDeep) {
+      const o = base.removed, dm = Math.max(...depth.values()) * gen.giftDeep;
+      for (let i = Math.floor(f * o.length); i < o.length; i++) if (!used.has(o[i]) && (depth.get(o[i]) || 0) >= dm) { used.add(o[i]); return o[i]; }
+    }
+    return pickAt(f);
+  };
   const gifts = [];
-  for (const f of gm.giftAt || []) { const k = pickAt(f); if (k >= 0) gifts.push(k); }
+  for (const f of gm.giftAt || []) { const k = pickGift(f); if (k >= 0) gifts.push(k); }
   // 2차: 열쇠를 먹으면 자물쇠가 열리는 것까지 흉내 낸 진짜 순서
   let res = keys.length ? run(ice, keys) : base;
   if (!res.ok) res = base;

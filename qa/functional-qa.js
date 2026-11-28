@@ -239,22 +239,30 @@
   //  정책  random: 빈 칸이 생기면 곧 아무거나 / greedy: 닿는 색이면 바로 / full: 숫자까지 보고, 모자라면 기다림 (1장 전부)
   //        chain: full + 사슬을 위해 칸 2개 비워 두기 + 사슬 짝을 가린 줄 먼저 꺼내기 (2장 전부)
   //        key: full + 🔑까지 길을 내는 색 먼저 (3장) / ice: full + 얼음 옆 색 먼저 (+ 열쇠가 있으면 key 요령) (4장)
+  //        gift: full + 🎁까지 길을 내는 색 먼저 (6장) / xxxLate: xxx 로 플레이하고 첫 🎁을 절반이 지난 뒤 받으면 실패로 셈
   function lessonRun(i, policy, seed) {
+    // (6장) 정책 이름 끝이 Late 면 (예: fullLate, giftLate) 앞 정책으로 플레이하고,
+    //  첫 🎁을 음식의 절반이 먹힌 **뒤에** 받았으면 'late' 를 돌려줌 (= "늦게 받음"을 실패로 셈)
+    const late = policy.endsWith('Late');
+    if (late) policy = policy.slice(0, -4);
     const rng = mulberry32(seed), keep = { speed, mode };
     mode = 'solo'; speed = 9;
     startStage(i); overlay = null;
-    const g = game;
+    const g = game, total0 = g.remaining, gifts0 = g.gifts.size;
+    let giftFrac = null;   // 첫 선물을 받았을 때 먹힌 음식 비율
     const reachN = color => {
       let n = 0;
       for (const k of g.reach.acc.keys()) { const r = Math.floor(k / g.C), c = k % g.C; if (g.grid[r][c] === color && !g.reserved[r][c] && !g.ice.has(k)) n++; }
       return n;
     };
     // 🔑까지 가장 적게 먹고 갈 수 있는 길 위의 음식 색들 (지금 닿는 칸의 색이 있으면 그것만 = 다음에 팔 색)
-    let kcAt = -1, kcSet = null;
-    const keyColors = () => {
-      if (!g.keys.size) return null;
-      if (kcAt === g.remaining) return kcSet;
-      kcAt = g.remaining;
+    // (6장) gift 전략은 같은 계산을 🎁 칸으로 함 (targets = g.gifts)
+    const kcMemo = new Map();
+    const keyColors = (targets = g.keys) => {
+      if (!targets.size) return null;
+      const memo = kcMemo.get(targets);
+      if (memo && memo.at === g.remaining) return memo.set;
+      let kcSet;
       const R = g.R, C = g.C, cost = new Array(R * C).fill(Infinity), par = new Array(R * C).fill(-1), done = new Array(R * C).fill(false);
       const w = k => g.grid[Math.floor(k / C)][k % C] ? (g.ice.has(k) ? 3 : 1) : 0;
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (r === 0 || c === 0 || r === R - 1 || c === C - 1) cost[r * C + c] = w(r * C + c);
@@ -284,7 +292,7 @@
         }
       }
       let key = -1;
-      for (const k of g.keys) if (key < 0 || cost[k] < cost[key]) key = k;
+      for (const k of targets) if (key < 0 || cost[k] < cost[key]) key = k;
       const all = new Set(), now = new Set();
       for (let k = key; k >= 0; k = par[k]) {
         const col = g.grid[Math.floor(k / C)][k % C];
@@ -292,7 +300,9 @@
         all.add(col);
         if (g.reach.acc.has(k) && !g.ice.has(k)) now.add(col);
       }
-      return (kcSet = now.size ? now : all);
+      kcSet = now.size ? now : all;
+      kcMemo.set(targets, { at: g.remaining, set: kcSet });
+      return kcSet;
     };
     const pick = () => {
       if (g.state !== 'play' || !freeSlots().length) return;
@@ -377,11 +387,26 @@
         const part = legal.filter(o => onPath(o) && o.ms.every(m => hasTarget(m.color)));
         if (part.length && free >= 2) { tryPick(any(part).c, 0); return; }
       }
+      if ((policy === 'gift' || policy === 'giftRush') && g.gifts.size) {
+        // 6장: 선물을 노리는 플레이어 = full + "🎁까지 가는 길을 막고 있는 색"을 먼저
+        //  gift     : 숫자가 모자란 쇠똥구리는 빈 칸이 2개 이상일 때만 넣음 (칸 하나는 늘 남겨 둠 = 안전하게 노리기)
+        //  giftRush : 빈 칸이 하나뿐이어도 넣음 (선물만 보고 달려감 = 칸이 묶여 막힐 수 있음)
+        const gc = keyColors(g.gifts);
+        const onPath = o => gc && o.ms.some(m => gc.has(m.color));
+        const fp = full.filter(onPath);
+        if (fp.length) { tryPick(any(fp).c, 0); return; }
+        const part = legal.filter(o => onPath(o) && o.ms.every(m => hasTarget(m.color)));
+        if (part.length && (free >= 2 || policy === 'giftRush')) { tryPick(any(part).c, 0); return; }
+      }
       if (full.length) { tryPick(any(full).c, 0); return; }
       if (!working) tryPick(legal.sort((a, b) => sc(b) - sc(a))[0].c, 0);
     };
-    for (let k = 0; k < 12000 && g.state === 'play'; k++) { pick(); update(0.05); }
-    const st = g.state;
+    for (let k = 0; k < 12000 && g.state === 'play'; k++) {
+      pick(); update(0.05);
+      if (giftFrac == null && g.gifts.size < gifts0) giftFrac = 1 - g.remaining / total0;
+    }
+    let st = g.state;
+    if (late && st === 'clear' && gifts0 && (giftFrac == null || giftFrac > 0.5)) st = 'late';
     speed = keep.speed; mode = keep.mode;
     return st;
   }
