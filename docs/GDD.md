@@ -340,6 +340,7 @@
 
 ## 7. 진행 · 저장
 - 스테이지는 순서대로 열림 (`antPuzzleCleared`). 마지막 스테이지 이어하기.
+- 메뉴는 **한 쪽 = 한 장** (balance.js `chapters`): 머리띠에 `◀ n장 · 이름 아이콘 ▶`와 범위·클리어 수(다 깨면 초록 ✓). 장 시험 카드는 `⚠ 시험`, 아직 안 깼으면 받을 부스터(🎁+아이콘)를 미리 보여 줌. 메뉴로 돌아오면 이어할 스테이지의 장을 펼침. 10판인 7장은 카드를 조금 낮춰 4줄.
 - 저장 키: `antPuzzleCleared`, `antPuzzleLast`, `antPuzzleSpeed`, `antPuzzleMode`, `antPuzzleBoosters`.
 - 치트: PC `open` 입력 / 폰 제목 5번 톡톡 → 모든 스테이지 열기 (진행도는 그대로).
 - 치트: 스테이지 중 `load` 입력(폰은 같은 입력창) → 지금 그림으로 경로 확인판(`qa/backpath-viewer.html`)을 띄움. 다시 `load` 하면 끔.
