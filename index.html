@@ -1709,6 +1709,17 @@ function stageGrid(i) {
   return st.grid;
 }
 const BASE_COUNT = STAGES.length;   // 기본 스테이지 수 (내 사진 스테이지는 그 뒤에 붙음)
+// 장(章): 메뉴 한 쪽 = 한 장. 표가 없거나 스테이지를 다 덮지 못하면 남은 건 12개씩 묶음
+const CHAPTERS = (() => {
+  const out = [];
+  (BAL.chapters || []).forEach(c => {
+    const a = Math.max(c.from - 1, out.length ? out[out.length - 1].b + 1 : 0), b = Math.min(c.to - 1, BASE_COUNT - 1);
+    if (a <= b) out.push({ name: c.name, icon: c.icon || '', a, b });
+  });
+  for (let a = out.length ? out[out.length - 1].b + 1 : 0; a < BASE_COUNT; a += 12) out.push({ name: '', icon: '', a, b: Math.min(a + 11, BASE_COUNT - 1) });
+  return out;
+})();
+const chapterOf = i => Math.max(0, CHAPTERS.findIndex(c => i >= c.a && i <= c.b));
 
 // ================== 내 사진으로 도트 그림 만들기 ==================
 const PHOTO_COLORS = 12;  // 사진에서 고를 음식 색 수 (최대)
@@ -2649,9 +2660,8 @@ function vibrate(ms) {
 }
 
 // ================== 게임 상태 ==================
-const PER_PAGE = 12;
 let screen = 'menu';
-let menuPage = 0;
+let menuPage = 0;   // 메뉴에서 보고 있는 장 (CHAPTERS 번호)
 let overlay = null;
 let toastMsg = null;
 let btns = [];
@@ -3995,7 +4005,7 @@ function drawBenchHome(k, color, n, dim) {
 function drawMenu() {
   pxBox(30, 14, 360, 84, '#5a3a22');
   text('데굴데굴 쇠똥구리', W / 2, 44, 28, '#ffe08a', 'center', OUTLINE);
-  text(`음식을 굴려서 굴로 쏙! · ${Math.min(cleared, BASE_COUNT)}/${BASE_COUNT} 클리어 · ${menuPage + 1}/${Math.ceil(BASE_COUNT / PER_PAGE)}쪽`, W / 2, 80, 12, "#ffffff");
+  text(`음식을 굴려서 굴로 쏙! · ${Math.min(cleared, BASE_COUNT)}/${BASE_COUNT} 클리어`, W / 2, 80, 12, "#ffffff");
   drawSprite('beetleWalk' + (Math.floor(time * 6) % 2), 'R', 0, 2, 58, 52);
   drawSprite('beetleWalk' + (Math.floor(time * 6 + 1) % 2), 'B', 0, 2, 362, 52, 1, true);
   const ci = continueIdx();
@@ -4004,53 +4014,66 @@ function drawMenu() {
   const mcol = mode === 'solo' ? '#f3e3c3' : mode === 'coop' ? '#9fe08a' : '#ffa8c4';
   button(280, 106, 110, 44, MODE_LABEL[mode], cycleMode, mcol, '#3a2412', 14);
 
-  const cw = 116, ch = 136, gap = 14, x0 = (W - (3 * cw + 2 * gap)) / 2, y0 = 160;
-  const pages = Math.ceil(BASE_COUNT / PER_PAGE);
+  // 장 머리띠: ◀ n장 · 이름 아이콘 ▶ + 범위 · 클리어 수
+  const pages = CHAPTERS.length;
   menuPage = Math.max(0, Math.min(pages - 1, menuPage));
-  STAGES.forEach((st, i) => {
-    if (i >= BASE_COUNT) return;
-    if (Math.floor(i / PER_PAGE) !== menuPage) return;
-    const j = i % PER_PAGE;
-    const cx = x0 + (j % 3) * (cw + gap), cy = y0 + Math.floor(j / 3) * (ch + 12);
+  const chap = CHAPTERS[menuPage], n = chap.b - chap.a + 1;
+  const nDone = Math.max(0, Math.min(cleared, chap.b + 1) - chap.a);
+  pxBox(30, 158, 360, 46, '#5a3a22');
+  const ct = chap.name ? `${menuPage + 1}장 · ${chap.name} ${chap.icon}` : `${chap.a + 1}~${chap.b + 1}`;
+  text(ct, W / 2, 174, fitSize(ct, 240, 17), '#ffe08a', 'center', OUTLINE);
+  text(`${chap.a + 1}~${chap.b + 1}번 · ${nDone}/${n} 클리어${nDone === n ? ' ✓' : ''}`, W / 2, 194, 11, nDone === n ? '#9fe08a' : '#ffffff');
+  if (menuPage > 0) button(34, 162, 44, 38, '◀', () => { menuPage--; }, '#f3e3c3', '#3a2412', 16);
+  if (menuPage < pages - 1) button(342, 162, 44, 38, '▶', () => { menuPage++; }, '#f3e3c3', '#3a2412', 16);
+
+  const rows = Math.ceil(n / 3), tight = rows > 3;
+  const cw = 116, ch = tight ? 118 : 136, gap = 14, rgap = tight ? 8 : 12, x0 = (W - (3 * cw + 2 * gap)) / 2, y0 = 214;
+  for (let i = chap.a; i <= chap.b; i++) {
+    const st = STAGES[i], j = i - chap.a;
+    const cx = x0 + (j % 3) * (cw + gap), cy = y0 + Math.floor(j / 3) * (ch + rgap);
     const locked = i > cleared && !cheatAll;
     const done = i < cleared;
     pxBox(cx, cy + 4, cw, ch, OUTLINE);
     pxBox(cx, cy, cw, ch, locked ? '#8d7b68' : '#fff6e0');
-    const tr = tierOf(i);   // 허들 스테이지 표시 (잠겨 있어도 미리 보임)
+    const tr = tierOf(i);   // 장 시험·허들 스테이지 표시 (잠겨 있어도 미리 보임)
     let tagAt = null;
-    if (tr && (st.tier === 'hard' || st.tier === 'boss')) {
-      const tag = st.tier === 'boss' ? '🔥 보스' : '⚠ 어려움';
+    if (tr && (st.reward || st.tier === 'hard' || st.tier === 'boss')) {
+      const tag = st.reward ? '⚠ 시험' : st.tier === 'boss' ? '🔥 보스' : '⚠ 어려움';
       tagAt = [cx, cy, tr.color, tag];   // 그림 위에 겹쳐 그리도록 카드 내용을 그린 뒤에 그림
     }
     if (!locked) {
-      drawThumb(i, cx + 12, cy + 10, cw - 24, 86);
+      drawThumb(i, cx + 12, cy + 10, cw - 24, ch - 50);
       const label = `${i + 1}. ${st.name}`;
-      text(label, cx + cw / 2, cy + 112, fitSize(label, cw - 10, 12), '#3a2412');
+      text(label, cx + cw / 2, cy + ch - 24, fitSize(label, cw - 10, 12), '#3a2412');
       if (done) { pxBox(cx + cw - 26, cy + 4, 22, 22, '#5cc45a'); text('✓', cx + cw - 15, cy + 15, 12, '#fff'); }
       btns.push({ x: cx, y: cy, w: cw, h: ch, fn: () => chooseStage(i), inst: null });
     } else {
-      const lx = cx + cw / 2, ly = cy + 54;
+      const lx = cx + cw / 2, ly = cy + Math.round(ch * 0.4);
       ctx.fillStyle = '#5c4a38';
       ctx.fillRect(lx - 10, ly - 22, 4, 14); ctx.fillRect(lx + 6, ly - 22, 4, 14); ctx.fillRect(lx - 10, ly - 24, 20, 4);
       ctx.fillRect(lx - 16, ly - 8, 32, 26);
       ctx.fillStyle = '#ffcf4a'; ctx.fillRect(lx - 3, ly, 6, 10);
-      text(`${i + 1}`, cx + cw / 2, cy + 108, 16, '#5c4a38');
+      text(`${i + 1}`, cx + cw / 2, cy + ch - 28, 16, '#5c4a38');
     }
     if (tagAt) {
       pxBox(cx - 4, cy - 6, 60, 20, tagAt[2], OUTLINE, 2);
       text(tagAt[3], cx + 26, cy + 4, 11, '#3a2412');
     }
-  });
+    if (st.reward && !done) {   // 장 시험을 처음 깨면 받는 부스터
+      const ic = Object.keys(st.reward).map(k => (BAL.boosters[k] && BAL.boosters[k].icon) || '🎁').join('');
+      const rw = 30 + 14 * ic.length / 2;
+      pxBox(cx + cw - rw + 4, cy - 6, rw, 20, '#ffe08a', OUTLINE, 2);
+      text('🎁' + ic, cx + cw - rw / 2 + 4, cy + 4, 11, '#3a2412');
+    }
+  }
   button(78, H - 64, 120, 44, '게임 방법', () => { overlay = 'help'; }, '#7cc6f2', '#123a52', 16);
   button(204, H - 64, 138, 44, '📷 내 사진으로', () => { if (mode !== 'solo') { mode = 'solo'; saveProgress(); toast('내 사진은 혼자 하기로 해요'); } pickPhoto(); }, '#ffb0d0', '#3a2412', 15);
-  if (menuPage > 0) button(18, H - 64, 52, 44, '◀', () => { menuPage--; }, '#f3e3c3', '#3a2412', 16);
-  if (menuPage < pages - 1) button(W - 70, H - 64, 52, 44, '▶', () => { menuPage++; }, '#f3e3c3', '#3a2412', 16);
   if (!store.persistent) text('⚠ 이 화면에서는 저장이 안 돼요. 크롬·사파리 등 브라우저로 열어 주세요.', W / 2, 792, 11, '#ffb3a3');
 }
 function goMenu() {
   if (net) { netSend({ t: 'bye' }); netClose(); }
   screen = 'menu'; overlay = null; games = []; game = null; lobby = null;
-  menuPage = Math.floor(continueIdx() / PER_PAGE);
+  menuPage = chapterOf(continueIdx());
 }
 
 // ================== 화면: 플레이 ==================
